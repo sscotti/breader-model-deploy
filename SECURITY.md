@@ -3,8 +3,8 @@
 ## Supported versions
 
 Security fixes are applied to the current `main` branch of this deploy pack and
-to the Docker Hub tags documented in [README.md](README.md) (typically `:amd64`
-/ `:arm64` / `:latest` for the public images). Older tags are not patched.
+to the Docker Hub tags documented in [README.md](README.md) (typically `:latest`
+for amd64 hosts and `:arm64` for Apple Silicon). Older tags are not patched.
 
 ## Scope
 
