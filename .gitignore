@@ -4,12 +4,12 @@
 # Optional local CXAS weights (large binary; do not commit)
 cxas/weights/*.pth
 
-# TLS + Basic Auth secrets (generate locally; never commit)
+# TLS + inference API-key secrets (generate locally; never commit)
 certs/*.crt
 certs/*.key
 certs/*.pem
-auth/users.basicauth
-auth/*.htpasswd
+auth/api_keys.json
+auth/*.key
 
 # Oracle / cloud SSH keys (never commit)
 ssh-key*.key
@@ -24,5 +24,3 @@ id_ed25519.pub
 __pycache__/
 *.py[cod]
 *$py.class
-
-orthanc/python/__pycache__/

@@ -11,6 +11,6 @@
 
 ## Checklist
 
-- [ ] No secrets (`.env`, tokens, certs, `users.basicauth`) in the diff
+- [ ] No secrets (`.env`, tokens, certs, `api_keys.json`, plaintext keys) in the diff
 - [ ] README / TERMS / NOTICE still accurate if behavior changed
 - [ ] Tested locally with `docker compose` where applicable

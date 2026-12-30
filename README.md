@@ -8,43 +8,42 @@ profusion, large opacities (0 / A / B / C), and a yes/no pleural screen with lat
 for thickening and calcification. This stack does **not** implement that form in full.
 It approximates the items used most often in practice: a **simplified profusion (0–3)**,
 a coarse small-opacity type (**round** vs **irregular / interstitial**), **large-opacity**
-stage, and **selected pleural** findings, plus the usual parenchymal screens (normal vs not, Q2A / Q3A). Outputs are for research, education, and decision support — not a certified B-read.  
-  
-There is a web-deployed GUI available at:  [https://breader.medinformatics.eu:8443/](https://breader.medinformatics.eu:8443/)  
+stage, and **selected pleural** findings, plus the usual parenchymal screens (normal vs not, Q2A / Q3A).
 
-<img src="images/gui.png" alt="Simplified ILO B-reader inference GUI" width="640" />
+**For research and investigational use only. Not for clinical use.** Outputs are research,
+education, and decision-support aids. They are not a certified B-read and must not be used
+for patient care.
 
-That accepts .png and .dcm PA CXR, preferably anatomically oriented.  It crops, normalizes, embeds, and then performs inferences and a KNN search.
-
-Self-contained folder to run the **B-reader CXR stack** from pre-built Docker Hub images — no
-clone of the full training repo required.
+This folder runs the **B-reader CXR stack** from pre-built Docker Hub images. A clone of the
+full training repo is not required.
 
 **GitHub:** [github.com/sscotti/breader-model-deploy](https://github.com/sscotti/breader-model-deploy) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
+| Service | Image | Visibility |
+| --- | --- | --- |
+| CXAS preprocess API | `sdscotti/cxr-preprocess-api` | Public |
+| Ark inference | `sdscotti/breader-inference` | **Private** (Hub login required) |
+| Caddy (TLS) | `caddy` | Public HTTPS gateway |
 
-| Service                                       | Image                         | Visibility                       |
-| --------------------------------------------- | ----------------------------- | -------------------------------- |
-| CXAS preprocess API                           | `sdscotti/cxr-preprocess-api` | Public                           |
-| Ark inference + Gradio                        | `sdscotti/breader-inference`  | **Private** (Hub login required) |
-| Caddy (TLS) + authgate (Basic Auth + lockout) | `caddy`, `authgate`           | Public (`:8443`)                 |
-| Orthanc + ILO plugin                          | `sdscotti/orthanc-breader`    | Public                           |
-
-
-
-
-## What you get (current stack)
+## What you get
 
 - **DICOM or PNG** upload → CXAS anatomy-aware preprocessing → **Ark** embedding
 - **Ten classifier heads** (Q2A, Q3A, normal vs not, pleural screen/face/diaphragm, profusion 0–3,
-full ILO category, small-opacity type, large-opacity stage)
-- **Neighbor retrieval** from training dataset .png images.  Default **Ark (1376-D)**; optional Google ELIXR / contrastive spaces in the UI (see [API.md](API.md))
-- **Orthanc** ILO plugin → multi-page PDF report attached to the study
+  full ILO category, small-opacity type, large-opacity stage)
+- **Public default access:** `INFER_ACCESS_MODE=api`. REST requires an inference API key.
+  Gradio is available only when an operator sets `open` or `ui`.
+- **Neighbor retrieval is off** unless a private instance sets `INFER_ENABLE_RETRIEVAL=true`.
+  Public `/predict` responses return predictions and the research warning.
 
-Simplified ILO B-reader Gradio UI
+<img src="images/gui.png" alt="Simplified ILO B-reader inference GUI with research-use warning" width="640" />
 
-Although the GitHub repo is public, you will need a  DOCKER_HUB_TOKEN from the developer to pull the inference image from Docker Hub.
+When the Gradio UI is enabled, it shows the research-use warning and a simple cookie notice.
+Do not upload identifiable patient images.
 
-Models, neighbor PNGs, Ark weights, and bundled heads ship **inside** the inference image.
+The GitHub repo is public. Pulling the inference image still needs a `DOCKER_HUB_TOKEN`
+from the developer.
+
+Ark weights and bundled heads ship **inside** the inference image.
 CXAS UNet weights download on first start (or seed via `cxas/weights/`).
 
 ## What ships in this folder
@@ -54,11 +53,10 @@ breader-model-deploy/
   docker-compose.yml      # pull + run (no build:)
   .env.sample             # copy → .env
   pull.sh                 # docker login + compose pull
-  scripts/                # gen_localhost_certs.sh, gen_basicauth_users.sh
+  scripts/                # gen_localhost_certs.sh, issue_api_key.py
   caddy/                  # Caddyfile + entrypoint (HTTPS gateway)
-  authgate/               # Basic Auth + 3-strike IP lockout (forward_auth)
   certs/                  # self-signed TLS (generate locally; gitignored)
-  auth/                   # users.basicauth (generate locally; gitignored)
+  auth/                   # hashed API-key store (generate locally; gitignored)
   API.md                  # predict / heads summary for operators
   LICENSE                 # Apache-2.0 (original glue / docs in this folder)
   NOTICE                  # third-party model / data attributions
@@ -66,23 +64,15 @@ breader-model-deploy/
   images/gui.png          # Gradio UI screenshot
   images/projections/     # Ark PCA / t-SNE / UMAP thumbs (profusion + opacity type)
   cxas/weights/           # optional UNet seed (see README there)
-  orthanc/
-    config/               # orthanc.json, ohif.js
-    python/               # ILO PDF plugin (mounted into Orthanc container)
-    data/worklists/       # DICOM worklist drop folder
 ```
-
-
 
 ## Requirements
 
 - Docker Engine 24+ and Docker Compose v2
 - **Docker Desktop → Settings → Resources → Memory: 12 GB+** (inference + CXAS on CPU)
-- ~15 GB free disk (images + CXAS weights + Orthanc data)
-- **Read access** to private repo `sdscotti/breader-inference` (Hub read token DOCKER_HUB_TOKEN  from maintainer)
-- The Docker Hub images are for linux/amd64 arch.  My local dev are for Mac Silicon
-
-
+- ~15 GB free disk (images + CXAS weights)
+- **Read access** to private image `sdscotti/breader-inference` (Hub read token `DOCKER_HUB_TOKEN` from the maintainer)
+- Published Hub tags are linux/amd64. Local Apple Silicon testing can use `:arm64`.
 
 ## Quick start
 
@@ -91,9 +81,9 @@ cd breader-model-deploy
 cp .env.sample .env
 # Edit .env: set DOCKER_HUB_TOKEN (read-only PAT)
 
-# TLS cert + optional Basic Auth user (required before first up if CADDY_BASIC_AUTH=true)
+# TLS cert, then inference API keys
 EXTRA_DNS=breader.medinformatics.eu ./scripts/gen_localhost_certs.sh
-./scripts/gen_basicauth_users.sh breader 'your-long-password'
+python3 scripts/issue_api_key.py --id researcher-1 --key-out auth/researcher-1.key
 
 ./pull.sh
 docker compose up -d
@@ -101,21 +91,21 @@ docker compose up -d
 
 Open:
 
-- **Inference UI / API:** `https://breader.medinformatics.eu/` (production hostname) or `https://<host>:8443/` locally. If `CADDY_BASIC_AUTH=true`, accept the self-signed warning (unless you use a Cloudflare Origin cert) and log in.
+- **Inference HTTPS:** `https://breader.medinformatics.eu/` when that hostname is deployed, or `https://<host>:8443/` for a local Caddy test. Public default is API-key mode. Set `INFER_ACCESS_MODE=ui` to keep Gradio open and require a key only for REST.
 - **Inference HTTP (localhost debug only):** [http://127.0.0.1:7860/](http://127.0.0.1:7860/)
-- **CXAS / Orthanc UI / Orthanc DICOM:** localhost-only (`8081` / `8042` / `4242`). For Orthanc from another machine use SSH, e.g. `ssh -L 8042:127.0.0.1:8042 user@host` then open [http://127.0.0.1:8042/](http://127.0.0.1:8042/)
+- **CXAS:** localhost-only (`8081`). For CXAS from another machine use SSH, e.g. `ssh -L 8081:127.0.0.1:8081 user@host`
 
-Orthanc’s ILO plugin still calls `http://inference:7860` on the Docker network (no browser TLS/auth).
+Archive, OHIF labeling, and the ILO PDF plugin live in the private research repo, not in this pack.
 
 First CXAS start may take several minutes while UNet weights download (unless seeded).
 
-### TLS, hostname, and optional Basic Auth
+### TLS, hostname, and access mode
 
 Public HTTPS is terminated by Caddy. Production hostname is `breader.medinformatics.eu` (`CADDY_HOSTNAME`). Other `Host` headers (including raw IP) get HTTP 421.
 
 **Cloudflare A record**
 
-1. Point `breader.medinformatics.eu` → VPS public IP.
+1. Point `breader.medinformatics.eu` at the deploy host.
 2. Start **DNS-only** (grey cloud) if the origin uses a self-signed cert on `:8443` or `:443`.
 3. If you orange-cloud (proxy): set SSL/TLS to **Full** (not Flexible). **Full (strict)** needs a [Cloudflare Origin CA](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/) cert saved as `certs/localhost.crt` + `certs/localhost.key`.
 4. Open the host port (`CADDY_HTTPS_PORT`, default 8443; use `443` for standard HTTPS: `CADDY_HTTPS_PORT=443` maps `443:8443`).
@@ -127,51 +117,33 @@ EXTRA_DNS=breader.medinformatics.eu ./scripts/gen_localhost_certs.sh
 docker compose up -d --force-recreate caddy
 ```
 
-**Basic Auth** (`CADDY_BASIC_AUTH`, default `true`) uses the same `auth/users.basicauth` file (bcrypt hashes). Set `CADDY_BASIC_AUTH=false` to serve Gradio without a password (authgate stays up but is not consulted). Recreate Caddy after changing it:
+**Access mode** (`INFER_ACCESS_MODE`):
+
+- `open` — Gradio and the API are wide open. Local research default.
+- `ui` — Gradio stays open. `POST /predict`, `/docs`, and `/metadata` require `Authorization: Bearer`.
+- `api` — public default. Gradio is off. REST requires a Bearer key.
+
+Issue or revoke keys with `python3 scripts/issue_api_key.py`. Store only the hashed file `auth/api_keys.json`. Recreate inference after changing the mode or key store:
 
 ```bash
-# .env
-CADDY_BASIC_AUTH=false
-docker compose up -d --force-recreate caddy authgate
+docker compose up -d --force-recreate inference
 ```
 
-- Users live in `auth/users.basicauth` (gitignored). Add more with `./scripts/gen_basicauth_users.sh`.
-- Change password → re-run that script → `docker compose up -d --force-recreate authgate caddy`.
-- **Lockout** (only when auth is on): after `AUTHGATE_MAX_FAILURES` (default **3**) wrong passwords, that client IP gets HTTP 429 for `AUTHGATE_LOCKOUT_SECONDS` (default **900**). Restart `authgate` to clear locks.
-- Do **not** commit `.env` passwords or `auth/users.basicauth`.
-
-
+Do **not** commit `.env`, `auth/api_keys.json`, or plaintext `*.key` files.
 
 ## Verify
 
 ```bash
 docker compose ps
 curl -sS http://127.0.0.1:8081/health
-# Through Caddy (must auth; -k for self-signed)
-curl -sk -u breader:'your-long-password' https://127.0.0.1:8443/healthz \
-  | jq '{status, embedding_backend, retrieval_kinds}'
-# Unauthenticated should be 401
-curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1:8443/healthz
-curl -sS http://127.0.0.1:8042/system
+# Through Caddy (-k for self-signed). /healthz stays public.
+curl -sk https://127.0.0.1:8443/healthz \
+  | jq '{status, embedding_backend, access_mode}'
+# Unauthenticated REST should be 401 in ui/api modes
+curl -sk -o /dev/null -w '%{http_code}\n' -X POST https://127.0.0.1:8443/predict
 ```
 
-Upload a DICOM in the Gradio UI or see [API.md](API.md) for `curl` examples.
-
-## Inference-only (no Orthanc)
-
-```bash
-docker compose up -d cxas-api inference caddy
-```
-
-
-
-## Orthanc ILO PDF button
-
-The Python plugin under `orthanc/python/` calls `ILO_PREDICT_BASE_URL` (default
-`http://inference:7860` on the compose network). In Orthanc Explorer2, expand a study →
-instance list → **ILO Inference** button.
-
-Optional plugin defaults: `orthanc/python/ilo_plugin.json` (env vars override at runtime).
+Use Gradio when the mode is `open` or `ui`, or see [API.md](API.md) for `curl` examples.
 
 ## Pin a release
 
@@ -180,43 +152,35 @@ Set tagged images in `.env`:
 ```bash
 INFER_IMAGE=sdscotti/breader-inference:2026-06-17
 CXAS_API_IMAGE=sdscotti/cxr-preprocess-api:2026-06-17
-ORTHANC_IMAGE=sdscotti/orthanc-breader:2026-06-17
 ```
 
 Then `./pull.sh && docker compose up -d --force-recreate`.
 
 ## Troubleshooting
 
-
-| Symptom                                                         | Fix                                                                                                                                                 |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pull access denied` on inference                               | `docker login` with read token; confirm access to private repo                                                                                      |
-| Caddy exits: missing cert / users                               | Run cert + users scripts (or `CADDY_BASIC_AUTH=false`); recreate caddy                                                                              |
-| Browser TLS warning                                             | Expected for self-signed; or use Cloudflare Origin CA for Full (strict)                                                                             |
-| `401` on public HTTPS                                           | Wrong user/password, or auth still on; re-run `gen_basicauth_users.sh` or set `CADDY_BASIC_AUTH=false`                                              |
-| `421` on public HTTPS                                           | `Host` is not `CADDY_HOSTNAME` (use `https://breader.medinformatics.eu/`, not the raw IP)                                                           |
-| Gradio **“Connection to the server was lost”** on Run Inference | Usually **OOM** (exit 137). Raise Docker Desktop memory to **12 GB+**; keep retrieval on **Ark**; `docker compose up -d --force-recreate inference` |
-| Inference restarts in a loop                                    | `docker compose logs inference --tail 50`; check OOM in `docker events`                                                                             |
-| Inference starts before CXAS ready                              | Wait for `cxas-api` healthy; restart inference                                                                                                      |
-| CXAS slow first boot                                            | Normal; or add `UNet_ResNet50_default.pth` under `cxas/weights/`                                                                                    |
-| Old model after maintainer push                                 | `./pull.sh && docker compose up -d --force-recreate`                                                                                                |
-| Port in use                                                     | Change `*_HOST_PORT` / `CADDY_HTTPS_PORT` in `.env`                                                                                                 |
-| `orthanc-ilo` name already in use                               | `docker rm -f orthanc-ilo` then `docker compose up -d`                                                                                              |
-
-
-
+| Symptom | Fix |
+| --- | --- |
+| `pull access denied` on inference | `docker login` with read token; confirm access to private repo |
+| Caddy exits: missing cert | Run `./scripts/gen_localhost_certs.sh`; recreate caddy |
+| Browser TLS warning | Expected for self-signed; or use Cloudflare Origin CA for Full (strict) |
+| `401` on public HTTPS | Missing or invalid Bearer key; issue a key or set `INFER_ACCESS_MODE=open` for a private open instance |
+| `421` on public HTTPS | `Host` is not `CADDY_HOSTNAME` (use `https://breader.medinformatics.eu/`, not the raw IP) |
+| Gradio **“Connection to the server was lost”** on Run Inference | Usually **OOM** (exit 137). Raise Docker Desktop memory to **12 GB+**; `docker compose up -d --force-recreate inference` |
+| Inference restarts in a loop | `docker compose logs inference --tail 50`; check OOM in `docker events` |
+| Inference starts before CXAS ready | Wait for `cxas-api` healthy; restart inference |
+| CXAS slow first boot | Normal; or add `UNet_ResNet50_default.pth` under `cxas/weights/` |
+| Old model after maintainer push | `./pull.sh && docker compose up -d --force-recreate` |
+| Port in use | Change `*_HOST_PORT` / `CADDY_HTTPS_PORT` in `.env` |
 
 ## Upstream resources
 
 This stack builds on the following public models and tools (weights and packaging are separate; see each project’s license / access terms):
 
-
-| Resource                                                                                                     | Role in this deploy                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Ark / Ark+](https://github.com/jlianglab/Ark) (jlianglab)                                                   | Swin-Large CXR foundation encoder used for **1376-D embeddings** and the primary classifier / neighbor space                                                                                               |
-| [Google CXR Foundation (ELIXR)](https://huggingface.co/google/cxr-foundation/tree/main)                      | Optional **ELIXR** embedding backends and retrieval spaces in the Gradio UI ([Health AI Developer Foundations](https://developers.google.com/health-ai-developer-foundations) terms apply on Hugging Face) |
-| [Chest X-Ray Anatomy Segmentation (CXAS)](https://github.com/ConstantinSeibold/ChestXRayAnatomySegmentation) | Anatomy segmentation used by the **preprocess API** (crop / lung-aware normalization before embed)                                                                                                         |
-
+| Resource | Role in this deploy |
+| --- | --- |
+| [Ark / Ark+](https://github.com/jlianglab/Ark) (jlianglab) | Swin-Large CXR foundation encoder used for **1376-D embeddings** and the classifier heads |
+| [Google CXR Foundation (ELIXR)](https://huggingface.co/google/cxr-foundation/tree/main) | Optional **ELIXR** embedding backend ([Health AI Developer Foundations](https://developers.google.com/health-ai-developer-foundations) terms apply on Hugging Face) |
+| [Chest X-Ray Anatomy Segmentation (CXAS)](https://github.com/ConstantinSeibold/ChestXRayAnatomySegmentation) | Anatomy segmentation used by the **preprocess API** (crop / lung-aware normalization before embed) |
 
 Ark checkpoint used here: `Ark6_swinLarge768_ep50` (request / download via the Ark project’s published channels). CXAS UNet weights are fetched on first container start or seeded under `cxas/weights/`.
 
@@ -233,101 +197,83 @@ research / decision-support only and are not a substitute for a certified B Read
 Expanded cohort out-of-fold comparison: **Google ELIXR vs Ark** (primary production
 encoder is Ark). Regenerated **2026-08-02** (pleural thresholds now **max F1**).
 
-
-|                     |                                                                  |
-| ------------------- | ---------------------------------------------------------------- |
-| **Google heads**    | `GoogleCXR/model/<task>/` (dev repo)                             |
-| **Ark heads**       | `Ark/model/<task>/` (bundled in inference image)                 |
-| **Training cohort** | ~1205 films via `training_sets/expanded_8bit_vindr_enhanced.txt` |
-| **Labels**          | Consensus under `datasets_png/8bit_robust/labels` + VinDr        |
-
-
-
+| | |
+| --- | --- |
+| **Primary encoder** | Ark 1376-D heads bundled in the inference image |
+| **Comparison encoder** | Google ELIXR heads, research comparison only |
+| **Training cohort** | About 1,205 labeled films, including VinDr-augmented training labels |
+| **Labels** | Consensus B-reader labels |
 
 ### Summary (primary metric per task)
 
+| Task | Primary metrics | Google | Ark | Δ (Ark − Google) | Edge |
+| --- | --- | --- | --- | --- | --- |
+| q2a_binary | AUROC / F1 | 0.962 / 0.910 | 0.973 / 0.926 | +0.011 / +0.017 | Ark |
+| q3a_binary | AUROC / F1 | 0.860 / 0.609 | 0.873 / 0.623 | +0.013 / +0.014 | Ark |
+| normal_vs_not | AUROC / F1 | 0.965 / 0.815 | 0.974 / 0.841 | +0.009 / +0.026 | Ark |
+| profusion_0-3 | QWK / MAE | 0.855 / 0.282 | 0.887 / 0.229 | +0.032 / −0.053 | Ark |
+| profusion_full_category | QWK / Accuracy | 0.897 / 0.452 | 0.921 / 0.481 | +0.024 / +0.028 | Ark |
+| small_opacities_multiclass_pure | Macro F1 / Macro AUROC | 0.803 / 0.938 | 0.831 / 0.953 | +0.028 / +0.015 | Ark |
+| large_opacity_present | AUROC / F1 | 0.976 / 0.745 | 0.987 / 0.830 | +0.011 / +0.085 | Ark |
+| large_opacities | QWK / MAE | 0.744 / 0.111 | 0.813 / 0.086 | +0.069 / −0.025 | Ark |
+| pleural_calc_any | AUROC / F1 | 0.874 / 0.487 | 0.899 / 0.590 | +0.025 / +0.102 | Ark |
+| pleural_calc_face | AUROC / MAP | 0.884 / 0.470 | 0.933 / 0.682 | +0.049 / +0.211 | Ark |
+| pleural_calc_diaphragm | AUROC / F1 | 0.883 / 0.447 | 0.889 / 0.524 | +0.006 / +0.077 | Ark |
 
-| Task                            | Primary metrics        | Google        | Ark           | Δ (Ark − Google) | Edge |
-| ------------------------------- | ---------------------- | ------------- | ------------- | ---------------- | ---- |
-| q2a_binary                      | AUROC / F1             | 0.962 / 0.910 | 0.973 / 0.926 | +0.011 / +0.017  | Ark  |
-| q3a_binary                      | AUROC / F1             | 0.860 / 0.609 | 0.873 / 0.623 | +0.013 / +0.014  | Ark  |
-| normal_vs_not                   | AUROC / F1             | 0.965 / 0.815 | 0.974 / 0.841 | +0.009 / +0.026  | Ark  |
-| profusion_0-3                   | QWK / MAE              | 0.855 / 0.282 | 0.887 / 0.229 | +0.032 / −0.053  | Ark  |
-| profusion_full_category         | QWK / Accuracy         | 0.897 / 0.452 | 0.921 / 0.481 | +0.024 / +0.028  | Ark  |
-| small_opacities_multiclass_pure | Macro F1 / Macro AUROC | 0.803 / 0.938 | 0.831 / 0.953 | +0.028 / +0.015  | Ark  |
-| large_opacity_present           | AUROC / F1             | 0.976 / 0.745 | 0.987 / 0.830 | +0.011 / +0.085  | Ark  |
-| large_opacities                 | QWK / MAE              | 0.744 / 0.111 | 0.813 / 0.086 | +0.069 / −0.025  | Ark  |
-| pleural_calc_any                | AUROC / F1             | 0.874 / 0.487 | 0.899 / 0.590 | +0.025 / +0.102  | Ark  |
-| pleural_calc_face               | AUROC / MAP            | 0.884 / 0.470 | 0.933 / 0.682 | +0.049 / +0.211  | Ark  |
-| pleural_calc_diaphragm          | AUROC / F1             | 0.883 / 0.447 | 0.889 / 0.524 | +0.006 / +0.077  | Ark  |
-
-
-Binary / pleural operating points use **max F1** on pooled OOF. OOF metrics are the honest
+Binary / pleural operating points use **max F1** on pooled OOF. OOF metrics are the
 generalization estimate for these heads. In-sample / full-cohort rescored numbers look stronger
 and are **not** for publication. Not a clinical validation; an independent labeled set is still
 needed before claiming deploy-ready performance.
 
 ### Sample sizes
 
-
-| Task                            | n    | Head                            |
-| ------------------------------- | ---- | ------------------------------- |
-| q2a_binary                      | 1196 | lr                              |
-| q3a_binary                      | 1196 | lr                              |
-| normal_vs_not                   | 1196 | lr                              |
-| profusion_0-3                   | 1196 | ordinal_logit                   |
-| profusion_full_category         | 1196 | ordinal_logit                   |
-| small_opacities_multiclass_pure | 754  | multinomial_logistic_regression |
-| large_opacity_present           | 1196 | lr                              |
-| large_opacities                 | 1196 | ordinal_logit                   |
-| pleural_calc_any                | 1196 | pleural_calc_multilabel         |
-| pleural_calc_face               | 1196 | pleural_calc_multilabel         |
-| pleural_calc_diaphragm          | 1196 | pleural_calc_multilabel         |
-
-
-
+| Task | n | Head |
+| --- | --- | --- |
+| q2a_binary | 1196 | lr |
+| q3a_binary | 1196 | lr |
+| normal_vs_not | 1196 | lr |
+| profusion_0-3 | 1196 | ordinal_logit |
+| profusion_full_category | 1196 | ordinal_logit |
+| small_opacities_multiclass_pure | 754 | multinomial_logistic_regression |
+| large_opacity_present | 1196 | lr |
+| large_opacities | 1196 | ordinal_logit |
+| pleural_calc_any | 1196 | pleural_calc_multilabel |
+| pleural_calc_face | 1196 | pleural_calc_multilabel |
+| pleural_calc_diaphragm | 1196 | pleural_calc_multilabel |
 
 ## License
 
-- **Original code** in this folder (compose, Orthanc plugin packaging, scripts, docs):
-[Apache License 2.0](LICENSE) — Copyright 2026 Stephen Douglas Scotti.
-- **Assembled stack / Docker images** (Ark weights, CXAS, optional Google ELIXR, neighbor
-assets): see [NOTICE](NOTICE) and [TERMS.md](TERMS.md). Intended for **research and
-education** only; upstream non-commercial and HAI-DEF terms still apply. Not a medical
-device and not a substitute for a certified B Reader.
+- **Original code** in this folder (compose, scripts, docs):
+  [Apache License 2.0](LICENSE) — Copyright 2026 Stephen Douglas Scotti.
+- **Assembled stack / Docker images** (Ark weights, CXAS, optional Google ELIXR):
+  see [NOTICE](NOTICE) and [TERMS.md](TERMS.md). Intended for **research and
+  education** only; upstream non-commercial and HAI-DEF terms still apply. Not a medical
+  device and not a substitute for a certified B Reader.
 
-
-
-## Maintainers (build + push from dev repo)
-
-From the **full HuggingFaceCXR** repository root (not this folder):
+## Maintainers (build + push from the private research repo)
 
 ```bash
-# 1. Refresh bundled heads + neighbor indices
+# 1. Refresh bundled heads
 python inference/scripts/prepare_artifacts.py --profile ark_1376_8bit
 
-# 2. Build all three images
-docker compose build
+# 2. Build the deploy images
+docker compose build cxas-api inference
 
 # 3. Tag + push (example)
 docker push sdscotti/cxr-preprocess-api:latest
 docker push sdscotti/breader-inference:latest
-docker push sdscotti/orthanc-breader:latest
 
-# 4. Sync this deploy folder if orthanc plugin or compose changed, then:
-cd breader-model-deploy && git add -A && git commit && git push
+# 4. Sync this deploy folder if compose or docs changed
 ```
 
-Inference image uses `inference/Dockerfile` (unified Ark + ELIXR embed backends).
+Inference image uses the research-repo `inference/Dockerfile` (unified Ark + ELIXR embed backends).
 Collaborators only need **this** folder + Docker + Hub token.
-
-Zip or share `breader-model-deploy/` with collaborators; they never need the training tree.
 
 ## Embedding projections (Ark, expanded cohort)
 
 3-D PCA / t-SNE / UMAP of the **Ark 1376-D** training embeddings, colored by consensus
-labels (same expanded cohort as the OOF table above). Small thumbs only; full-res
-artifacts live in the training repo under `visualizations/out/ark_alllabels/`.
+labels (same expanded cohort as the OOF table above). These plots show embedding geometry
+only. They do not include radiographs or case identifiers.
 
 ### Profusion (0–3)
 

@@ -2,7 +2,7 @@
 
 Thanks for your interest in **breader-model-deploy**.
 
-This repository is a **pull-only deploy pack**: Docker Compose, Caddy/authgate,
+This repository is a **pull-only deploy pack**: Docker Compose, Caddy,
 scripts, and docs that run pre-built images. Model training, labeling UI, and
 most application source live in the full research repo, not here.
 
@@ -13,12 +13,12 @@ most application source live in the full research repo, not here.
   - relevant `.env` settings (redact tokens and passwords)
   - `docker compose ps` and the failing service’s logs
 - **Docs** — typo and clarity PRs against `README.md`, `API.md`, or `TERMS.md` are welcome
-- **Compose / scripts** — small, focused PRs that improve reliability or security without changing the clinical meaning of outputs
+- **Compose / scripts** — small, focused PRs that improve reliability or security without changing the research meaning of outputs
 
 ## Before you open a PR
 
 1. Read [TERMS.md](TERMS.md) and [NOTICE](NOTICE) (upstream model licenses apply).
-2. Do not commit secrets (`.env`, certs, `auth/users.basicauth`, Hub tokens).
+2. Do not commit secrets (`.env`, certs, `auth/api_keys.json`, plaintext keys, Hub tokens).
 3. Keep changes scoped; prefer one concern per PR.
 4. Follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 

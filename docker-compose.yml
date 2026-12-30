@@ -1,45 +1,20 @@
-# Pull-only stack: CXAS preprocess + Ark inference + Orthanc (ILO PDF plugin).
+# Pull-only stack: CXAS preprocess + Ark inference + Caddy TLS.
 # No build context — images from Docker Hub (see .env.sample).
+# Orthanc / OHIF live in the research repo orthanc/ folder, not in this pack.
 #
 #   cd breader-model-deploy
 #   cp .env.sample .env    # edit DOCKER_HUB_TOKEN for private inference pull
 #   ./scripts/gen_localhost_certs.sh
-#   ./scripts/gen_basicauth_users.sh breader 'your-long-password'
+#   python3 scripts/issue_api_key.py --id researcher-1 --key-out auth/researcher-1.key
 #   ./pull.sh              # or: docker login && docker compose pull
 #   docker compose up -d
 #
-#   Inference UI: https://breader.medinformatics.eu/  (or https://<host>:8443/ locally)
-#   Optional Basic Auth + 3-strike lockout (CADDY_BASIC_AUTH=true|false)
+#   Public API: https://breader.medinformatics.eu/  (or https://<host>:8443/ locally)
+#   INFER_ACCESS_MODE=api is API only. ui keeps Gradio open and keys REST. open is wide open.
 #   Inference HTTP (localhost debug): http://127.0.0.1:7860/
-#   Inference HTTP (localhost debug): http://127.0.0.1:7860/
-#   CXAS / Orthanc HTTP+DICOM: localhost only (SSH tunnel to reach remotely)
-#   Orthanc → inference stays http://inference:7860 on the Docker network (no TLS/auth).
+#   CXAS HTTP: localhost only (SSH tunnel to reach remotely)
 
 services:
-  authgate:
-    build: ./authgate
-    image: ${AUTHGATE_IMAGE:-sdscotti/breader-authgate:arm64}
-    environment:
-      AUTHGATE_USERS_FILE: /auth/users.basicauth
-      AUTHGATE_ENABLED: ${CADDY_BASIC_AUTH:-true}
-      AUTHGATE_MAX_FAILURES: ${AUTHGATE_MAX_FAILURES:-3}
-      AUTHGATE_LOCKOUT_SECONDS: ${AUTHGATE_LOCKOUT_SECONDS:-900}
-    volumes:
-      - ./auth:/auth:ro
-    restart: unless-stopped
-    networks:
-      - cxr-net
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:9090/healthz', timeout=2)\"",
-        ]
-      interval: 10s
-      timeout: 3s
-      retries: 6
-      start_period: 5s
-
   cxas-api:
     image: ${CXAS_API_IMAGE:-sdscotti/cxr-preprocess-api:latest}
     ports:
@@ -87,7 +62,7 @@ services:
 
   inference:
     image: ${INFER_IMAGE:-sdscotti/breader-inference:latest}
-    # Localhost-only on the host (not LAN). Public Gradio access is via Caddy :8443.
+    # Localhost-only on the host (not LAN). Public API access is via Caddy :8443.
     ports:
       - "127.0.0.1:${INFER_HOST_PORT:-7860}:7860"
     environment:
@@ -99,6 +74,10 @@ services:
       INFER_DICOM_MODE: ${INFER_DICOM_MODE:-basic}
       INFER_MAX_UPLOAD_MB: ${INFER_MAX_UPLOAD_MB:-20}
       INFER_DEFAULT_TOP_K: ${INFER_DEFAULT_TOP_K:-3}
+      INFER_ENABLE_RETRIEVAL: ${INFER_ENABLE_RETRIEVAL:-false}
+      INFER_ACCESS_MODE: ${INFER_ACCESS_MODE:-api}
+      INFER_REQUIRE_API_KEY: ${INFER_REQUIRE_API_KEY:-true}
+      INFER_API_KEYS_FILE: ${INFER_API_KEYS_FILE:-/code/inference/auth/api_keys.json}
       INFER_PREPROCESSING_BACKEND: ${INFER_PREPROCESSING_BACKEND:-cxas}
       CXAS_URL: ${CXAS_URL:-http://cxas-api:8081}
       CXAS_NORM: ${CXAS_NORM:-clipped}
@@ -115,6 +94,8 @@ services:
       CXAS_APPLY_TO_RASTER: ${CXAS_APPLY_TO_RASTER:-true}
       CXAS_FALLBACK_TO_BASIC: ${CXAS_FALLBACK_TO_BASIC:-false}
       CXAS_REQUEST_TIMEOUT_S: ${CXAS_REQUEST_TIMEOUT_S:-120}
+    volumes:
+      - ./auth:/code/inference/auth:ro
     depends_on:
       cxas-api:
         condition: service_healthy
@@ -126,57 +107,22 @@ services:
 
   caddy:
     image: ${CADDY_IMAGE:-caddy:2-alpine}
-    # Public Gradio / API entry. Host port maps to container 8443.
+    # Public API entry. Host port maps to container 8443.
     ports:
       - "${CADDY_HTTPS_PORT:-8443}:8443"
     environment:
-      CADDY_BASIC_AUTH: ${CADDY_BASIC_AUTH:-true}
       CADDY_HOSTNAME: ${CADDY_HOSTNAME:-}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/entrypoint.sh:/entrypoint.sh:ro
       - ./certs:/etc/caddy/certs:ro
-      - ./auth:/etc/caddy/auth:ro
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     depends_on:
       inference:
         condition: service_started
-      authgate:
-        condition: service_healthy
     restart: unless-stopped
     networks:
       - cxr-net
-
-  orthanc:
-    image: ${ORTHANC_IMAGE:-sdscotti/orthanc-breader:latest}
-    container_name: ${ORTHANC_CONTAINER_NAME:-orthanc-ilo}
-    # Localhost only — reach remotely via SSH tunnel, not a public publish.
-    ports:
-      - "127.0.0.1:${ORTHANC_HTTP_PORT:-8042}:8042"
-      - "127.0.0.1:${ORTHANC_DICOM_PORT:-4242}:4242"
-    volumes:
-      - ./orthanc/config/orthanc.json:/etc/orthanc/orthanc.json:ro
-      - ./orthanc/config/ohif.js:/etc/orthanc/ohif.js:ro
-      - ./orthanc/python:/usr/share/orthanc/plugins/python:ro
-      - orthanc-db:/var/lib/orthanc/db
-      - orthanc-data:/var/lib/orthanc
-      - ./orthanc/data/worklists:/var/lib/orthanc/worklists:rw
-    environment:
-      ILO_PREDICT_BASE_URL: ${ILO_PREDICT_BASE_URL:-http://inference:7860}
-      ILO_PDF_USE_ORTHANC_PREVIEW: ${ILO_PDF_USE_ORTHANC_PREVIEW:-true}
-    command: ["/etc/orthanc/orthanc.json"]
-    depends_on:
-      inference:
-        condition: service_started
-    restart: unless-stopped
-    networks:
-      - cxr-net
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8042/system"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
 
 networks:
   cxr-net:
@@ -186,5 +132,3 @@ volumes:
   cxas_work:
   cxas_process:
   cxas_cache:
-  orthanc-db:
-  orthanc-data:

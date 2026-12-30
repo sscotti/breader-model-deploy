@@ -1,6 +1,7 @@
-# TLS terminator in front of Gradio / FastAPI.
-# Host lock + optional Basic Auth are generated at start (/tmp/caddy-*.inc).
-# Inference stays plain HTTP on the Docker network (Orthanc → http://inference:7860).
+# TLS terminator in front of the inference API.
+# Host lock is generated at start (/tmp/caddy-*.inc).
+# Access control is inference API keys, not Caddy Basic Auth.
+# Inference stays plain HTTP on the Docker network.
 #
 # Container always listens on :8443 (compose maps host CADDY_HTTPS_PORT → 8443).
 

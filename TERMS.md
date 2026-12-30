@@ -1,11 +1,11 @@
 # Terms of use (assembled stack)
 
 **Effective for:** `breader-model-deploy` and the associated Docker Hub images
-(`sdscotti/breader-inference`, `sdscotti/cxr-preprocess-api`, `sdscotti/orthanc-breader`).
+(`sdscotti/breader-inference`, `sdscotti/cxr-preprocess-api`).
 
 ## Your original code
 
-Compose files, Orthanc ILO plugin packaging, scripts, and documentation in this
+Compose files, scripts, and documentation in this
 repository are Copyright 2026 Stephen Douglas Scotti and licensed under the
 [Apache License, Version 2.0](LICENSE).
 

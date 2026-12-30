@@ -3,7 +3,7 @@ Copyright 2026 Stephen Douglas Scotti
 
 This product includes software developed for ILO / B-reader style chest
 radiograph decision support (research and education). Original glue code,
-compose files, Orthanc plugin packaging, and documentation in this repository
+compose files, and documentation in this repository
 are licensed under the Apache License, Version 2.0 (see LICENSE).
 
 ---------------------------------------------------------------------------
@@ -11,9 +11,10 @@ IMPORTANT — DISTRIBUTED STACK / MODEL WEIGHTS
 ---------------------------------------------------------------------------
 
 Docker images and bundled model artifacts are NOT licensed solely under
-Apache-2.0. They incorporate third-party models, weights, and (where present)
-reference images that remain under their own licenses and terms. Use of the
-assembled stack for research or education is subject to those upstream terms.
+Apache-2.0. They incorporate third-party models and weights that remain under
+their own licenses and terms. Use of the assembled stack for research or
+education is subject to those upstream terms. Public inference responses do
+not include reference radiographs, case identifiers, or neighbor labels.
 Commercial use of Ark and/or CXAS components generally requires separate
 permission from the respective rights holders. Optional Google ELIXR /
 CXR Foundation components remain subject to the Health AI Developer
@@ -78,6 +79,6 @@ Additional open-source dependencies
 ---------------------------------------------------------------------------
 
 Runtime images also include third-party open-source libraries (e.g. PyTorch,
-Gradio, Orthanc, and related packages) under their respective licenses
+Gradio, and related packages) under their respective licenses
 (typically Apache-2.0, BSD, MIT, or similar). See each package’s upstream
 project for details.
