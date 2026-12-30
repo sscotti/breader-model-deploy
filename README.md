@@ -62,7 +62,6 @@ breader-model-deploy/
   NOTICE                  # third-party model / data attributions
   TERMS.md                # intended use for the assembled Docker stack
   images/gui.png          # Gradio UI screenshot
-  images/projections/     # Ark PCA / t-SNE / UMAP thumbs (profusion + opacity type)
   cxas/weights/           # optional UNet seed (see README there)
 ```
 
@@ -268,40 +267,3 @@ docker push sdscotti/breader-inference:latest
 
 Inference image uses the research-repo `inference/Dockerfile` (unified Ark + ELIXR embed backends).
 Collaborators only need **this** folder + Docker + Hub token.
-
-## Embedding projections (Ark, expanded cohort)
-
-3-D PCA / t-SNE / UMAP of the **Ark 1376-D** training embeddings, colored by consensus
-labels (same expanded cohort as the OOF table above). These plots show embedding geometry
-only. They do not include radiographs or case identifiers.
-
-### Profusion (0–3)
-
-**PCA**
-
-![Ark profusion PCA](./images/projections/ark_profusion_pca.png)
-
-**t-SNE**
-
-![Ark profusion t-SNE](./images/projections/ark_profusion_tsne.png)
-
-**UMAP**
-
-![Ark profusion UMAP](./images/projections/ark_profusion_umap.png)
-
-### Small-opacity type (pure)
-
-Same **n = 754** cohort as the deployed `small_opacities_multiclass_pure` head
-(Neither / Round / Interstitial; Mixed dropped; Q3A=N; strict-normal neither).
-
-**PCA**
-
-![Ark opacity type PCA](./images/projections/ark_opacity_type_pca.png)
-
-**t-SNE**
-
-![Ark opacity type t-SNE](./images/projections/ark_opacity_type_tsne.png)
-
-**UMAP**
-
-![Ark opacity type UMAP](./images/projections/ark_opacity_type_umap.png)
