@@ -1,0 +1,20 @@
+# Private only. Apply after compose.thin.yaml, using a separate Compose project.
+services:
+  caddy:
+    profiles: [private-gateway]
+  inference:
+    environment:
+      INFER_ENABLE_RETRIEVAL: "true"
+    volumes:
+      - type: bind
+        source: ${ARK_REFERENCE_DIR:?Set ARK_REFERENCE_DIR to the prepared ARK profile}/neighbors_embeddings.npy
+        target: /code/inference/artifacts/ark_1376_8bit/neighbors_embeddings.npy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ARK_REFERENCE_DIR:?Set ARK_REFERENCE_DIR to the prepared ARK profile}/neighbors_metadata.csv
+        target: /code/inference/artifacts/ark_1376_8bit/neighbors_metadata.csv
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,10 @@
+# Optional thumbnail lookup for private research only.
+services:
+  inference:
+    volumes:
+      - type: bind
+        source: ${ARK_REFERENCE_IMAGES:?Set ARK_REFERENCE_IMAGES to a directory of reference PNGs}
+        target: /data/images
+        read_only: true
+        bind:
+          create_host_path: false

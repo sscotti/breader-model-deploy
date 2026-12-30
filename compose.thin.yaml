@@ -1,0 +1,12 @@
+# Apply after docker-compose.yml. Ignore old INFER_IMAGE and research flags in .env.
+services:
+  inference:
+    image: ${THIN_INFER_IMAGE:-sdscotti/breader-inference:latest}
+    environment:
+      INFER_REPO_ROOT: /code
+      INFER_ARTIFACT_DIR: /code/inference/artifacts/ark_1376_8bit
+      INFER_ARK_MODEL_PATH: /code/models/Ark/Ark6_swinLarge768_ep50.pth.tar
+      INFER_EMBEDDING_KIND: ark-1376
+      INFER_ENABLE_RETRIEVAL: "false"
+      INFER_ACCESS_MODE: api
+      INFER_REQUIRE_API_KEY: "true"

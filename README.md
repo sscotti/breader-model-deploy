@@ -25,6 +25,18 @@ full training repo is not required.
 | Ark inference | `sdscotti/breader-inference` | **Private** (Hub login required) |
 | Caddy (TLS) | `caddy` | Public HTTPS gateway |
 
+## Which image should I use?
+
+| Use case | Image | How to start |
+| --- | --- | --- |
+| Hosted Linux AMD64 | `sdscotti/breader-inference:latest` | Follow the [quick start](#quick-start) to pull the private thin release. |
+| Local Apple Silicon test | `sdscotti/breader-inference:thin-local` | [Use the locally built image](#thin-ark-deployment). The older inference tag `:arm64` can contain research data. |
+| Private ARK neighbors | Either thin image | [Mount embeddings and metadata](#private-ark-neighbors). Images are optional for thumbnails. |
+| Full research with Google ELIXR and reference images | `localhost/breader-inference-dev:local` | In the separate research repo root, run `docker compose build inference`. Keep it local. |
+
+Use this folder’s `.env` for `THIN_INFER_IMAGE`. The parent research repo has
+its own `.env` and Compose file. Running Compose there selects the full image.
+
 ## What you get
 
 - **DICOM or PNG** upload → CXAS anatomy-aware preprocessing → **Ark** embedding
@@ -32,7 +44,7 @@ full training repo is not required.
   full ILO category, small-opacity type, large-opacity stage)
 - **Public default access:** `INFER_ACCESS_MODE=api`. REST requires an inference API key.
   Gradio is available only when an operator sets `open` or `ui`.
-- **Neighbor retrieval is off** unless a private instance sets `INFER_ENABLE_RETRIEVAL=true`.
+- **Neighbor retrieval is off** unless the private research override mounts a reference index.
   Public `/predict` responses return predictions and the research warning.
 
 <img src="images/gui.png" alt="Simplified ILO B-reader inference GUI with research-use warning" width="640" />
@@ -71,13 +83,75 @@ breader-model-deploy/
 - **Docker Desktop → Settings → Resources → Memory: 12 GB+** (inference + CXAS on CPU)
 - ~15 GB free disk (images + CXAS weights)
 - **Read access** to private image `sdscotti/breader-inference` (Hub read token `DOCKER_HUB_TOKEN` from the maintainer)
-- Published Hub tags are linux/amd64. Local Apple Silicon testing can use `:arm64`.
+- The thin Hub release targets linux/amd64. Use a native thin build on Apple Silicon.
+
+## Thin ARK deployment
+
+The default inference tag is `sdscotti/breader-inference:latest`. It excludes Google
+weights, training radiographs, reference embeddings, neighbor metadata and labels.
+Legacy `INFER_IMAGE` values are ignored. Pull before starting to replace cached
+copies of the older `:latest` image. Earlier versions and the separate `:amd64`
+and `:arm64` tags may contain the full research cohort. Pin a verified digest
+for reproducible deployment.
+
+For Apple Silicon, build with `python3 inference/scripts/build_thin.py` in the
+parent research repo. Then run the following from `breader-model-deploy/`
+after preparing certificates and keys. These overrides apply to this command only.
+The `:arm64` tag below selects the separate CXAS preprocessing service.
+
+```bash
+THIN_INFER_IMAGE=sdscotti/breader-inference:thin-local \
+CXAS_API_IMAGE=sdscotti/cxr-preprocess-api:arm64 \
+docker compose -f docker-compose.yml -f compose.thin.yaml up -d
+```
+
+The optional `compose.thin.yaml` override enforces API-only access and standard
+model paths. For a published release use the quick start below.
+
+### Private ARK neighbors
+
+Use a separate private host or project with free ports. Keep reference files
+outside this checkout. Point `ARK_REFERENCE_DIR` to a matching pair of
+`neighbors_embeddings.npy` (ARK-1376) and `neighbors_metadata.csv` from the
+same prepared profile, in identical row order. The metadata can include labels
+and identifiers. Both files mount read-only. Caddy is inactive by default in
+this variant and the inference port binds to localhost.
+
+```bash
+export ARK_REFERENCE_DIR=/absolute/path/to/ark_1376_8bit
+export COMPOSE_FILE=docker-compose.yml:compose.thin.yaml:compose.thin.research.yaml
+# For the AMD64 Hub release, log in and pull first.
+docker compose -p breader-private pull
+docker compose -p breader-private up -d
+```
+
+For a native Mac build, keep the same exports above and replace both Docker
+commands with the following. Choose unused host ports if another stack is running.
+
+```bash
+THIN_INFER_IMAGE=sdscotti/breader-inference:thin-local \
+CXAS_API_IMAGE=sdscotti/cxr-preprocess-api:arm64 \
+docker compose -p breader-private up -d
+```
+
+Use a separate shell for private research so `COMPOSE_FILE` cannot accidentally
+enable reference mounts in the hosted stack.
+
+An authenticated `POST /predict` with `top_k=3` returns the three nearest
+matches in the full response, including IDs, cosine similarities and available
+labels. Keep this endpoint private because responses may include file paths.
+The default hosted configuration returns no neighbors.
+
+For optional thumbnails, also set `ARK_REFERENCE_IMAGES` to a directory of PNGs
+matching the metadata basenames and append `:compose.thin.images.yaml` to the
+private `COMPOSE_FILE` before starting. The read-only mount targets `/data/images`.
+Leave this override out for image-free search.
 
 ## Quick start
 
 ```bash
 cd breader-model-deploy
-cp .env.sample .env
+[ -f .env ] || cp .env.sample .env
 # Edit .env: set DOCKER_HUB_TOKEN (read-only PAT)
 
 # TLS cert, then inference API keys
@@ -146,11 +220,11 @@ Use Gradio when the mode is `open` or `ui`, or see [API.md](API.md) for `curl` e
 
 ## Pin a release
 
-Set tagged images in `.env`:
+The `:latest` tag can change. To keep the verified thin AMD64 build, set
+the following in this folder’s `.env`. Remove the pin to follow future releases.
 
 ```bash
-INFER_IMAGE=sdscotti/breader-inference:2026-06-17
-CXAS_API_IMAGE=sdscotti/cxr-preprocess-api:2026-06-17
+THIN_INFER_IMAGE=sdscotti/breader-inference@sha256:ad000bd52ab1329a6784d580834bfb91475ffd3661cfb290666023d8310dd350
 ```
 
 Then `./pull.sh && docker compose up -d --force-recreate`.
@@ -178,7 +252,7 @@ This stack builds on the following public models and tools (weights and packagin
 | Resource | Role in this deploy |
 | --- | --- |
 | [Ark / Ark+](https://github.com/jlianglab/Ark) (jlianglab) | Swin-Large CXR foundation encoder used for **1376-D embeddings** and the classifier heads |
-| [Google CXR Foundation (ELIXR)](https://huggingface.co/google/cxr-foundation/tree/main) | Optional **ELIXR** embedding backend ([Health AI Developer Foundations](https://developers.google.com/health-ai-developer-foundations) terms apply on Hugging Face) |
+| [Google CXR Foundation (ELIXR)](https://huggingface.co/google/cxr-foundation/tree/main) | Development comparison only, excluded from thin releases ([Health AI Developer Foundations](https://developers.google.com/health-ai-developer-foundations) terms apply on Hugging Face) |
 | [Chest X-Ray Anatomy Segmentation (CXAS)](https://github.com/ConstantinSeibold/ChestXRayAnatomySegmentation) | Anatomy segmentation used by the **preprocess API** (crop / lung-aware normalization before embed) |
 
 Ark checkpoint used here: `Ark6_swinLarge768_ep50` (request / download via the Ark project’s published channels). CXAS UNet weights are fetched on first container start or seeded under `cxas/weights/`.
@@ -244,26 +318,15 @@ needed before claiming deploy-ready performance.
 
 - **Original code** in this folder (compose, scripts, docs):
   [Apache License 2.0](LICENSE) — Copyright 2026 Stephen Douglas Scotti.
-- **Assembled stack / Docker images** (Ark weights, CXAS, optional Google ELIXR):
+- **Assembled stack / Docker images** (Ark weights and CXAS):
   see [NOTICE](NOTICE) and [TERMS.md](TERMS.md). Intended for **research and
-  education** only; upstream non-commercial and HAI-DEF terms still apply. Not a medical
+  education** only; see the upstream terms for the included components. Not a medical
   device and not a substitute for a certified B Reader.
 
 ## Maintainers (build + push from the private research repo)
 
-```bash
-# 1. Refresh bundled heads
-python inference/scripts/prepare_artifacts.py --profile ark_1376_8bit
-
-# 2. Build the deploy images
-docker compose build cxas-api inference
-
-# 3. Tag + push (example)
-docker push sdscotti/cxr-preprocess-api:latest
-docker push sdscotti/breader-inference:latest
-
-# 4. Sync this deploy folder if compose or docs changed
-```
-
-Inference image uses the research-repo `inference/Dockerfile` (unified Ark + ELIXR embed backends).
-Collaborators only need **this** folder + Docker + Hub token.
+From the parent research repo, run `inference/scripts/release_thin.sh` for a
+local linux/amd64 build and regression check. An authorized publisher can run
+`inference/scripts/release_thin.sh --push` to rebuild, verify and publish the
+thin AMD64 image as `:latest`. The development Dockerfile contains Google weights and
+reference data. Never publish or retag that image for distribution.

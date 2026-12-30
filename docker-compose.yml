@@ -61,7 +61,7 @@ services:
       start_period: 60s
 
   inference:
-    image: ${INFER_IMAGE:-sdscotti/breader-inference:latest}
+    image: ${THIN_INFER_IMAGE:-sdscotti/breader-inference:latest}
     # Localhost-only on the host (not LAN). Public API access is via Caddy :8443.
     ports:
       - "127.0.0.1:${INFER_HOST_PORT:-7860}:7860"
@@ -69,12 +69,12 @@ services:
       INFER_REPO_ROOT: ${INFER_REPO_ROOT:-/code}
       INFER_ARTIFACT_DIR: ${INFER_ARTIFACT_DIR:-/code/inference/artifacts/ark_1376_8bit}
       INFER_EMBEDDING_KIND: ${INFER_EMBEDDING_KIND:-ark-1376}
-      INFER_ARK_MODEL_PATH: ${INFER_ARK_MODEL_PATH:-/code/Ark/Ark6_swinLarge768_ep50.pth.tar}
+      INFER_ARK_MODEL_PATH: ${INFER_ARK_MODEL_PATH:-/code/models/Ark/Ark6_swinLarge768_ep50.pth.tar}
       INFER_ARK_DEVICE: ${INFER_ARK_DEVICE:-cpu}
       INFER_DICOM_MODE: ${INFER_DICOM_MODE:-basic}
       INFER_MAX_UPLOAD_MB: ${INFER_MAX_UPLOAD_MB:-20}
       INFER_DEFAULT_TOP_K: ${INFER_DEFAULT_TOP_K:-3}
-      INFER_ENABLE_RETRIEVAL: ${INFER_ENABLE_RETRIEVAL:-false}
+      INFER_ENABLE_RETRIEVAL: "false"
       INFER_ACCESS_MODE: ${INFER_ACCESS_MODE:-api}
       INFER_REQUIRE_API_KEY: ${INFER_REQUIRE_API_KEY:-true}
       INFER_API_KEYS_FILE: ${INFER_API_KEYS_FILE:-/code/inference/auth/api_keys.json}

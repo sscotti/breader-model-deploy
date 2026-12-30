@@ -38,7 +38,7 @@ Third-party notices
    with ASU). Patent pending. Cite the Ark / Ark+ / Nature papers as required
    by that project.
 
-2) Google CXR Foundation (ELIXR) — optional embedding / retrieval backends
+2) Google CXR Foundation (ELIXR) — development only, excluded from thin releases
 
    Model card: https://huggingface.co/google/cxr-foundation
    Terms: Health AI Developer Foundations (HAI-DEF) Terms of Use
@@ -66,6 +66,7 @@ Third-party notices
 
 4) NIOSH / CDC training images (B Reader Program / Chest Image Repository)
 
+   The thin inference image contains no reference radiographs or neighbor index.
    About: https://www.cdc.gov/niosh/chestradiography/php/about/
    CIR (archived): https://archive.cdc.gov/www_cdc_gov/niosh/topics/chestradiography/repository.html
 
