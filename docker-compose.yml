@@ -17,6 +17,7 @@
 services:
   cxas-api:
     image: ${CXAS_API_IMAGE:-sdscotti/cxr-preprocess-api:latest}
+    platform: linux/amd64
     ports:
       - "127.0.0.1:${CXAS_HOST_PORT:-8081}:8081"
     environment:
@@ -63,6 +64,7 @@ services:
   inference:
     image: ${THIN_INFER_IMAGE:-sdscotti/breader-inference:latest}
     # Localhost-only on the host (not LAN). Public API access is via Caddy :8443.
+    platform: linux/amd64
     ports:
       - "127.0.0.1:${INFER_HOST_PORT:-7860}:7860"
     environment:

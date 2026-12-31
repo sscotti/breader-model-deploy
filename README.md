@@ -89,9 +89,7 @@ breader-model-deploy/
 
 The default inference tag is `sdscotti/breader-inference:latest`. It excludes Google
 weights, training radiographs, reference embeddings, neighbor metadata and labels.
-Legacy `INFER_IMAGE` values are ignored. Pull before starting to replace cached
-copies of the older `:latest` image. Earlier versions and the separate `:amd64`
-and `:arm64` tags may contain the full research cohort. Pin a verified digest
+Legacy `INFER_IMAGE` values are ignored. Pin a verified digest
 for reproducible deployment.
 
 For Apple Silicon, build with `python3 inference/scripts/build_thin.py` in the
